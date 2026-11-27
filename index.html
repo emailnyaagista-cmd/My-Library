@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Library</title>
+<style>
+:root{--bg:#faf8f5;--card:#fff;--tx:#222;--mu:#777;--ac:#8a5a2b;--bd:#e5dfd6}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1a18;--card:#262320;--tx:#eee;--mu:#9a948b;--ac:#d9a066;--bd:#3a3631}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);max-width:720px;margin:auto;padding:16px}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:18px;margin:0}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 12px}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.folder{padding:28px 12px;text-align:center;font-size:18px;border-radius:14px}
+.sub{color:var(--mu);font-size:13px;display:block;margin-top:4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.item{display:flex;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin-bottom:10px}
+.item img,.ph{width:70px;height:105px;object-fit:cover;border-radius:6px;background:var(--bd);flex:none}
+.ph{display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;line-height:1.2;padding:6px;overflow:hidden;word-break:break-word;color:var(--mu);border:1px solid var(--bd)}
+.item .t{font-weight:600}.item .s{font-size:13px;color:var(--mu);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
+.badge{font-size:12px;color:var(--ac)}
+input,select{font:inherit;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx)}
+.row{display:flex;gap:8px;margin-bottom:10px}.row input{flex:1;min-width:0}
+.detail{text-align:center}.detail img{width:150px;border-radius:8px}.detail p{text-align:left;line-height:1.5}
+.stars{letter-spacing:1px;font-size:16px;-webkit-text-stroke:.6px rgba(128,128,128,.8)}
+.stars .e{color:var(--bd);-webkit-text-stroke:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chips button{padding:4px 10px;font-size:18px;line-height:1.2}
+.chips button.on{background:var(--ac);border-color:var(--ac)}
+.vp{margin:10px 0;text-align:center}.vp .lab{font-size:13px;color:var(--mu);margin-bottom:4px}
+.vp .slots button{border:0;background:none;font-size:26px;padding:2px 4px}
+.msg{color:var(--mu);text-align:center;padding:20px}
+</style></head><body>
+<div id="app"></div>
+<input type="file" id="cf" accept="image/*" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+<script>
+const KEY="mylib.v1",TK="mylib.tmdb";
+let items=[];try{items=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){alert("Could not save to this browser. Open the file directly in your browser (not inside another app) so your data can be stored.")}};
+const MG={28:"Action",12:"Adventure",16:"Animation",35:"Comedy",80:"Crime",99:"Documentary",18:"Drama",10751:"Family",14:"Fantasy",36:"History",27:"Horror",10402:"Music",9648:"Mystery",10749:"Romance",878:"Sci-Fi",53:"Thriller",10752:"War",37:"Western",10759:"Action & Adventure",10765:"Sci-Fi & Fantasy",10762:"Kids",10763:"News",10764:"Reality",10766:"Soap",10767:"Talk",10768:"War & Politics"};
+const ST={book:[["to","To read"],["doing","Reading"],["done","Finished"]],film:[["to","To watch"],["doing","Watching"],["done","Finished"]]};
+let v={s:"home"},results=[],loading=false,msg="";
+const $=document.getElementById("app");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const VC={black:"#1a1a1a",red:"#e03131",pink:"#f783ac",purple:"#9c36b5",green:"#2f9e44",yellow:"#fcc419",blue:"#1c7ed6"};
+const star=c=>`<span class="stars" style="color:${VC[c]}">★</span>`;
+const stars=a=>a&&a.length?`<span class="stars">${a.map(c=>`<span style="color:${VC[c]}">★</span>`).join("")}</span>`:"";
+const picker=(a,ctx,label)=>{a=a||[];return `<div class="vp"><div class="lab">${label}</div><div class="slots stars">${[0,1,2,3,4].map(n=>a[n]?`<button data-vrm="${n}" data-ctx="${ctx}" style="color:${VC[a[n]]}" class="stars" title="Tap to remove">★</button>`:`<button class="stars e" disabled>☆</button>`).join("")}</div><div class="chips" style="justify-content:center">${Object.keys(VC).map(c=>`<button data-vadd="${c}" data-ctx="${ctx}" ${a.length>=5?"disabled":""}>${star(c)}</button>`).join("")}</div>${a.length?`<button data-vclr data-ctx="${ctx}">Clear</button>`:""}</div>`};
+const folders={books:{kind:"book",title:"Reading",fmts:[["physical","Physical Books"],["ebook","E-books"]]},films:{kind:"film",title:"Watching",fmts:[["movie","Movies"],["series","Series"]]}};
+const cover=i=>i.cover?`<img src="${esc(i.cover)}" data-t="${esc(i.title)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="ph">${esc(i.title)}</div>`;
+document.addEventListener("error",e=>{const im=e.target;if(im.tagName!=="IMG"||im.dataset.t===undefined)return;const d=document.createElement("div");d.className="ph";d.textContent=im.dataset.t;if(im.style.width){d.style.width=im.style.width;d.style.height="225px"}im.replaceWith(d)},true);
+function render(){
+ if(v.s==="home")return $.innerHTML=`<h1>📚 My Library</h1><div class="grid">
+ <button class="folder" data-go="reading">📖 Reading<span class="sub">${items.filter(i=>i.kind==="book").length} items</span></button>
+ <button class="folder" data-go="watching">🎬 Watching<span class="sub">${items.filter(i=>i.kind==="film").length} items</span></button></div>
+ <p style="margin-top:24px"><button data-act="key">⚙ Set TMDB key</button> <button data-act="export">Export backup</button> <button data-act="import">Import</button></p>`;
+ if(v.s==="reading"||v.s==="watching"){const f=v.s==="reading"?folders.books:folders.films;
+  return $.innerHTML=`<div class="top"><button data-go="home">←</button><h2>${f.title}</h2></div><div class="grid">`+
+  f.fmts.map(([k,n])=>`<button class="folder" data-go="list:${f.kind}:${k}">${n}<span class="sub">${items.filter(i=>i.fmt===k).length} items</span></button>`).join("")+`</div>`;}
+ if(v.s==="list"){const up=v.kind==="book"?"reading":"watching";
+  const name=[...folders.books.fmts,...folders.films.fmts].find(x=>x[0]===v.fmt)[1];
+  let list=items.filter(i=>i.fmt===v.fmt);
+  const gs=[...new Set(list.flatMap(i=>i.genres||[]))].sort();
+  if(v.st)list=list.filter(i=>i.status===v.st);
+  if(v.c)list=list.filter(i=>(i.vibes||[]).includes(v.c));
+  if(v.g)list=list.filter(i=>(i.genres||[]).includes(v.g));
+  return $.innerHTML=`<div class="top"><button data-go="${up}">←</button><h2>${name}</h2><span style="flex:1"></span><button class="p" data-go="add">+ Add</button></div>
+  <div class="tabs"><button class="${!v.st?"on":""}" data-st="">All</button>${ST[v.kind].map(([k,n])=>`<button class="${v.st===k?"on":""}" data-st="${k}">${n}</button>`).join("")}</div>
+  ${gs.length?`<select data-g><option value="">All genres</option>${gs.map(g=>`<option ${v.g===g?"selected":""}>${esc(g)}</option>`).join("")}</select>`:""}
+  <div class="chips"><span class="badge" style="align-self:center">Vibe:</span>${Object.keys(VC).map(c=>`<button class="${v.c===c?"on":""}" data-vf="${c}">${star(c)}</button>`).join("")}</div>
+  <div style="margin-top:12px">${list.map(i=>`<div class="item" data-open="${i.id}">${cover(i)}<div><div class="t">${esc(i.title)}</div><div class="badge">${esc(i.author||"")} ${ST[i.kind].find(x=>x[0]===i.status)[1]}</div><div>${stars(i.vibes)}</div><div class="s">${esc(i.synopsis)}</div></div></div>`).join("")||`<div class="msg">Nothing here yet.</div>`}</div>`;}
+ if(v.s==="detail"){const i=items.find(x=>x.id===v.id);if(!i)return go("home");
+  return $.innerHTML=`<div class="top"><button data-back>←</button></div><div class="detail">${cover(i).replace("<img",'<img style="width:150px;height:auto"')}<h2 style="margin-top:12px">${esc(i.title)}</h2><div class="badge">${esc(i.author||"")}</div>
+  <div class="badge">${(i.genres||[]).map(esc).join(" · ")}</div>${picker(i.vibes,"item","Vibes (up to 5 stars, any colors)")}${v.edit?`<textarea id="syn" rows="7" style="width:100%;font:inherit;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx)">${esc(i.synopsis)}</textarea><p style="text-align:center"><button class="p" data-act="savesyn">Save</button> <button data-act="cancelsyn">Cancel</button></p>`:`<p>${esc(i.synopsis)||"<i>No synopsis yet.</i>"}</p><p style="text-align:center"><button data-act="editsyn">✏️ Edit synopsis</button> <button data-act="cover">🖼 ${i.cover?"Change":"Add"} cover</button><button data-act="coverurl">🔗 Cover from link</button>${i.cover?' <button data-act="rmcover">Remove cover</button>':""}</p>`}
+  <div class="tabs" style="justify-content:center">${ST[i.kind].map(([k,n])=>`<button class="${i.status===k?"on":""}" data-set="${k}">${n}</button>`).join("")}</div>
+  <button data-del>Remove</button></div>`;}
+ if(v.s==="add"){const book=v.kind==="book";
+  return $.innerHTML=`<div class="top"><button data-back>←</button><h2>Add ${book?"book":"title"}</h2></div>
+  <div class="row"><input id="q" value="${esc(v.q||"")}" placeholder="Search ${book?"books":v.fmt==="movie"?"movies":"series"}…"><button class="p" data-search>Search</button></div>
+  ${picker(v.pick,"pick","Vibes for the next item you add (optional)")}
+  ${loading?`<div class="msg">Searching…</div>`:msg?`<div class="msg">${esc(msg)}</div>`:""}
+  ${results.map((r,n)=>`<div class="item">${cover(r)}<div style="flex:1"><div class="t">${esc(r.title)}</div><div class="badge">${esc(r.author||"")}</div><div class="s">${esc(r.synopsis)}</div><button style="margin-top:6px" data-add="${n}" ${(v.added||[]).includes(n)?"disabled":""}>${(v.added||[]).includes(n)?"✓ Added":"+ Add"}</button></div></div>`).join("")}`;}
+}
+function go(s,p={}){v={s,...p};render();scrollTo(0,0)}
+const hist=[];
+async function search(q){
+ v.q=q;v.added=[];
+ results=[];msg="";loading=true;render();
+ try{
+  if(v.kind==="book"){
+   const r=await(await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=12&fields=key,title,author_name,cover_i,first_sentence,subject`)).json();
+   results=r.docs.map(d=>({title:d.title,author:(d.author_name||[])[0],cover:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`:"",synopsis:Array.isArray(d.first_sentence)?d.first_sentence[0]:d.first_sentence||"",genres:(d.subject||[]).slice(0,3),wk:d.key}));
+  }else{
+   const k=localStorage.getItem(TK);if(!k){msg="Set your free TMDB API key on the home screen first.";loading=false;return render()}
+   const t=v.fmt==="movie"?"movie":"tv";
+   const r=await(await fetch(`https://api.themoviedb.org/3/search/${t}?api_key=${k}&query=${encodeURIComponent(q)}`)).json();
+   if(r.success===false){msg="TMDB error: "+(r.status_message||"invalid API key");loading=false;return render()}
+   results=(r.results||[]).slice(0,12).map(d=>({title:d.title||d.name,author:(d.release_date||d.first_air_date||"").slice(0,4),cover:d.poster_path?`https://image.tmdb.org/t/p/w342${d.poster_path}`:"",synopsis:d.overview,genres:(d.genre_ids||[]).map(g=>MG[g]).filter(Boolean)}));
+  }
+  if(!results.length)msg="No results.";
+ }catch(e){msg=location.hostname.includes("claude")||location.protocol==="blob:"?"Network is blocked here. Download this file and open it directly in your browser, or host it (Netlify/GitHub Pages).":"Could not reach the server ("+(e.message||"network error")+"). Check your connection and try again."}
+ loading=false;render();
+}
+$.addEventListener("click",async e=>{
+ const t=e.target.closest("[data-go],[data-st],[data-open],[data-back],[data-set],[data-del],[data-search],[data-add],[data-act],[data-vadd],[data-vrm],[data-vclr],[data-vf]");if(!t)return;
+ const d=t.dataset;
+ if(d.go){if(d.go.startsWith("list:")){const[,kind,fmt]=d.go.split(":");hist.push(v);go("list",{kind,fmt})}else if(d.go==="add"){hist.push(v);results=[];msg="";go("add",{kind:v.kind,fmt:v.fmt})}else{hist.length=0;go(d.go)}}
+ else if("st"in d){v.st=d.st;v.g="";render()}
+ else if(d.open){hist.push(v);go("detail",{id:d.open})}
+ else if("back"in d){v=hist.pop()||{s:"home"};render()}
+ else if(d.set){items.find(i=>i.id===v.id).status=d.set;save();render()}
+ else if("del"in d){if(confirm("Remove this item?")){items=items.filter(i=>i.id!==v.id);save();v=hist.pop()||{s:"home"};render()}}
+ else if("search"in d){const q=document.getElementById("q").value.trim();if(q)search(q)}
+ else if("vf"in d&&d.vf){v.c=v.c===d.vf?"":d.vf;render()}
+ else if(d.vadd||d.vrm!==undefined||"vclr"in d){
+  let it=d.ctx==="item"?items.find(i=>i.id===v.id):v;const k=d.ctx==="item"?"vibes":"pick";it[k]=it[k]||[];
+  if(d.vadd){if(it[k].length<5)it[k].push(d.vadd)}else if(d.vrm!==undefined)it[k].splice(+d.vrm,1);else it[k]=[];
+  if(d.ctx==="item")save();render()}
+ else if(d.add){const r=results[+d.add];let syn=r.synopsis;
+  if(v.kind==="book"&&r.wk){try{const w=await(await fetch(`https://openlibrary.org${r.wk}.json`)).json();const ds=w.description;syn=(typeof ds==="string"?ds:ds&&ds.value)||syn;syn=String(syn||"").split("\n")[0].slice(0,400)}catch(_){}}
+  items.push({id:Date.now()+"",kind:v.kind,fmt:v.fmt,title:r.title,author:r.author,cover:r.cover,synopsis:syn||"",genres:r.genres||[],status:"to",vibes:[...(v.pick||[])]});save();(v.added=v.added||[]).push(+d.add);v.pick=[];render()}
+ else if(d.act==="editsyn"){v.edit=true;render()}
+ else if(d.act==="cancelsyn"){v.edit=false;render()}
+ else if(d.act==="savesyn"){items.find(i=>i.id===v.id).synopsis=document.getElementById("syn").value.trim();save();v.edit=false;render()}
+ else if(d.act==="rmcover"){items.find(i=>i.id===v.id).cover="";save();render()}
+ else if(d.act==="cover"){document.getElementById("cf").click()}
+ else if(d.act==="coverurl"){const u=prompt("Paste image link (https://...):");if(u&&u.trim()){items.find(i=>i.id===v.id).cover=u.trim();save();render()}}
+ else if(d.act==="key"){const k=prompt("Paste your TMDB API key (free at themoviedb.org/settings/api):",localStorage.getItem(TK)||"");if(k!==null)localStorage.setItem(TK,k.trim())}
+ else if(d.act==="export"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:"application/json"}));a.download="my-library-backup.json";a.click()}
+ else if(d.act==="import"){const i=document.createElement("input");i.type="file";i.onchange=async()=>{try{items=JSON.parse(await i.files[0].text());save();render()}catch(_){alert("Invalid file")}};i.click()}
+});
+$.addEventListener("change",e=>{if(e.target.matches("[data-g]")){v.g=e.target.value;render()}});
+$.addEventListener("input",e=>{if(e.target.id==="q")v.q=e.target.value});
+$.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="q")document.querySelector("[data-search]").click()});
+document.getElementById("cf").addEventListener("change",async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{
+  let src,w,h,im;
+  if(window.createImageBitmap){try{im=await createImageBitmap(f);w=im.width;h=im.height}catch(_){}}
+  if(!im){im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=URL.createObjectURL(f)});w=im.width;h=im.height}
+  const W=Math.min(300,w),c=document.createElement("canvas");c.width=W;c.height=Math.round(h*W/w);
+  c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+  const it=items.find(i=>i.id===v.id);if(!it)return;
+  it.cover=c.toDataURL("image/jpeg",.8);save();render();
+ }catch(err){alert("Could not use that image (try a JPG or PNG). "+(err&&err.message||""))}
+});
+render();
+</script></body></html>
